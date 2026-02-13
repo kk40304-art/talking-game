@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>XiaoMei Speaking Game</title>
+  <style>
+    :root{
+      --bg:#F6D64A;
+      --card:#FFF3B0;
+      --ink:#111;
+      --ink2:#333;
+      --line:rgba(0,0,0,.10);
+      --me:#D7ECFF;
+      --mei:#FFFFFF;
+      --shadow:0 10px 30px rgba(0,0,0,.18);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    body{ margin:0; background:var(--bg); color:var(--ink); }
+    .wrap{ max-width: 980px; margin:0 auto; padding: 14px; }
+    .top{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .badge{
+      padding:6px 10px; border-radius: 999px;
+      background: rgba(255,255,255,.55);
+      border:1px solid rgba(0,0,0,.08);
+      font-size:12px; color:var(--ink2);
+    }
+    .grid{ display:grid; grid-template-columns: 1fr; gap:12px; margin-top:12px;}
+    @media (min-width: 860px){ .grid{ grid-template-columns: 1.2fr .8fr; } }
+    .card{
+      background: var(--card);
+      border: 1px solid rgba(0,0,0,.10);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .scene{ display:flex; gap:12px; align-items:center; }
+    .avatar{
+      width: 78px; height:78px; border-radius: 18px;
+      background: rgba(255,255,255,.55);
+      border: 1px solid rgba(0,0,0,.08);
+      overflow:hidden; flex:0 0 auto;
+      display:grid; place-items:center;
+    }
+    .avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
+    .scene h1{ margin:0; font-size:18px; }
+    .scene p{ margin:6px 0 0; font-size:13px; color:var(--ink2); }
+
+    .hr{ height:1px; background: var(--line); margin: 10px 0; }
+    .chat{
+      display:flex; flex-direction:column; gap: 10px;
+      min-height: 380px; max-height: 58vh; overflow:auto;
+      padding-right: 6px;
+    }
+    .msg{ display:flex; }
+    .msg.me{ justify-content:flex-end; }
+    .msg .bubble{
+      max-width: 92%;
+      border-radius: 16px;
+      padding: 10px 12px;
+      border: 1px solid rgba(0,0,0,.10);
+      box-shadow: 0 6px 18px rgba(0,0,0,.08);
+      background: var(--mei);
+      position: relative;
+    }
+    .msg.me .bubble{ background: var(--me); }
+    .label{ font-size:12px; color: var(--ink2); margin-bottom: 6px; }
+    .hanzi{ font-size: 18px; line-height: 1.55; white-space: pre-line; }
+    .pinyin{ font-size: 13px; color: var(--ink2); line-height: 1.35; margin-top: 4px; white-space: pre-line; }
+
+    .controls{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    button{
+      border: 1px solid rgba(0,0,0,.18);
+      background: rgba(255,255,255,.60);
+      color: var(--ink);
+      padding: 10px 12px;
+      border-radius: 14px;
+      cursor:pointer;
+      user-select:none;
+      font-weight: 800;
+    }
+    button.primary{ background: #ffffff; }
+    button.danger{ background: #ffd3d3; }
+    button:disabled{ opacity:.55; cursor:not-allowed; }
+
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    input[type="text"]{
+      flex: 1 1 220px; min-width: 190px;
+      border: 1px solid rgba(0,0,0,.18);
+      background: rgba(255,255,255,.65);
+      padding: 10px 12px;
+      border-radius: 14px;
+      outline:none;
+      font-size: 16px;
+    }
+    select{
+      border: 1px solid rgba(0,0,0,.18);
+      background: rgba(255,255,255,.65);
+      padding: 10px 12px;
+      border-radius: 14px;
+      outline:none;
+    }
+    .mini{ font-size:12px; color: var(--ink2); line-height:1.65; }
+
+    .playBtn{
+      position:absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,0,0,.18);
+      background: rgba(255,255,255,.75);
+      cursor: pointer;
+    }
+    .credit{
+      position: fixed;
+      right: 12px;
+      bottom: 10px;
+      font-size: 12px;
+      font-weight: 900;
+      color: rgba(0,0,0,.55);
+      background: rgba(255,255,255,.45);
+      border: 1px solid rgba(0,0,0,.10);
+      padding: 6px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .modalMask{
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.35);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index: 9998;
+    }
+    .modal{
+      width:min(520px, 92vw);
+      background: rgba(255,255,255,.92);
+      border: 1px solid rgba(0,0,0,.12);
+      border-radius: 18px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.25);
+      padding: 16px;
+    }
+    .modal h2{ margin: 0 0 8px; font-size: 18px; }
+    .modal p{ margin: 0 0 12px; color: var(--ink2); line-height:1.5; }
+    .modal .actions{ display:flex; justify-content:flex-end; gap:10px; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="top">
+      <span class="badge">🎭 XiaoMei Speaking Game</span>
+      <span class="badge" id="supportBadge">Checking…</span>
+      <span class="badge" id="modeBadge">Mode: Ready</span>
+      <span class="badge" id="stateBadge">State: askName</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="scene">
+          <div class="avatar">
+            <img src="小美.png" alt="XiaoMei"
+                 onerror="this.style.display='none'; this.parentElement.textContent='XiaoMei';" />
+          </div>
+          <div>
+            <h1>Turn-based speaking (press-to-talk)</h1>
+            <p>XiaoMei speaks → you click <b>Start Speaking</b> → you speak once → recording stops → XiaoMei responds.</p>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="chat" id="chat"></div>
+
+        <div class="hr"></div>
+
+        <div class="controls">
+          <button class="primary" id="startBtn" disabled>🎤 Start Speaking</button>
+          <button id="restartBtn">↻ Restart</button>
+          <button class="danger" id="stopVoiceBtn">⏹ Stop Voice</button>
+        </div>
+
+        <div class="mini" style="margin-top:8px;">
+          Rule: Click <b>Start Speaking</b> every time before you answer. XiaoMei repeats a question up to 3 times.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div style="flex:1;">
+            <div class="mini">Manual input (fallback)</div>
+            <input id="textInput" type="text" placeholder="Type your answer here…" />
+          </div>
+          <button id="sendTextBtn">Send</button>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <div>
+            <div class="mini">XiaoMei voice</div>
+            <select id="voiceSelect"></select>
+          </div>
+          <div>
+            <div class="mini">Typing speed</div>
+            <select id="typeSpeed">
+              <option value="28">Fast</option>
+              <option value="50" selected>Medium</option>
+              <option value="80">Slow</option>
+            </select>
+          </div>
+          <div>
+            <div class="mini">Text delay (voice first)</div>
+            <select id="textDelay">
+              <option value="250">Short</option>
+              <option value="450" selected>Medium</option>
+              <option value="750">Long</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="mini">
+          Tip: Headphones recommended to avoid echo.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="credit">made by YAO</div>
+
+  <div class="modalMask" id="modalMask">
+    <div class="modal">
+      <h2>Congratulations! 🎉</h2>
+      <p>You completed the basic dialogue.</p>
+      <div class="actions">
+        <button class="primary" id="againBtn">Again</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const chatEl = document.getElementById("chat");
+  const supportBadge = document.getElementById("supportBadge");
+  const modeBadge = document.getElementById("modeBadge");
+  const stateBadge = document.getElementById("stateBadge");
+  const startBtn = document.getElementById("startBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const stopVoiceBtn = document.getElementById("stopVoiceBtn");
+  const textInput = document.getElementById("textInput");
+  const sendTextBtn = document.getElementById("sendTextBtn");
+  const voiceSelect = document.getElementById("voiceSelect");
+  const typeSpeedSel = document.getElementById("typeSpeed");
+  const textDelaySel = document.getElementById("textDelay");
+  const modalMask = document.getElementById("modalMask");
+  const againBtn = document.getElementById("againBtn");
+
+  function setMode(t){ modeBadge.textContent = `Mode: ${t}`; }
+  function setStateLabel(t){ stateBadge.textContent = `State: ${t}`; }
+
+  /* =========================
+     PINYIN (小美台詞 → 拼音)
+     - 固定句：Map
+     - 動態句：正則處理（名字/興趣）
+     ========================= */
+  const PINYIN = new Map([
+    ["對不起 我聽不懂", "Duìbuqǐ, wǒ tīng bù dǒng."],
+    ["你好 你叫什麼名字？", "Nǐ hǎo, nǐ jiào shénme míngzi?"],
+    ["你是學生嗎？", "Nǐ shì xuéshēng ma?"],
+    ["太好了 我也是學生", "Tài hǎo le, wǒ yě shì xuéshēng."],
+    ["好吧 我是學生", "Hǎo ba, wǒ shì xuéshēng."],
+    ["你在學中文嗎？", "Nǐ zài xué Zhōngwén ma?"],
+    ["我也在學中文", "Wǒ yě zài xué Zhōngwén."],
+    ["你喜不喜歡學中文？", "Nǐ xǐ bù xǐhuan xué Zhōngwén?"],
+    ["我也很喜歡學中文", "Wǒ yě hěn xǐhuan xué Zhōngwén."],
+    ["要不要一起學中文？", "Yào bú yào yìqǐ xué Zhōngwén?"],
+    ["太棒了", "Tài bàng le!"],
+    ["好吧", "Hǎo ba."],
+    ["你的家有幾個人？", "Nǐ de jiā yǒu jǐ gè rén?"],
+    ["你的家有誰？", "Nǐ de jiā yǒu shéi?"],
+    ["我的家有4個人 我 我的媽媽 我的爸爸 還有我的弟弟", "Wǒ de jiā yǒu sì gè rén: wǒ, wǒ de māma, wǒ de bàba, háiyǒu wǒ de dìdi."],
+    ["你有沒有弟弟？", "Nǐ yǒu méiyǒu dìdi?"],
+    ["你有沒有妹妹？", "Nǐ yǒu méiyǒu mèimei?"],
+    ["你有沒有姐姐？", "Nǐ yǒu méiyǒu jiějie?"],
+    ["你有沒有哥哥？", "Nǐ yǒu méiyǒu gēge?"],
+    ["我十八歲 你幾歲？", "Wǒ shíbā suì, nǐ jǐ suì?"],
+    ["很好的年紀", "Hěn hǎo de niánjì."],
+    ["你喜歡做什麼？", "Nǐ xǐhuan zuò shénme?"],
+    ["我也喜歡", "Wǒ yě xǐhuan."],
+    ["但是我也喜歡跳舞 看電視 聽音樂 唱歌", "Dànshì wǒ yě xǐhuan tiàowǔ, kàn diànshì, tīng yīnyuè, chànggē."],
+    ["你喜歡唱歌嗎？", "Nǐ xǐhuan chànggē ma?"],
+    ["要不要一起去唱歌？", "Yào bú yào yìqǐ qù chànggē?"],
+    ["好 我們走吧", "Hǎo, wǒmen zǒu ba."],
+    ["很高興認識你 再見", "Hěn gāoxìng rènshí nǐ, zàijiàn."],
+    ["好吧 我們下次再一起去", "Hǎo ba, wǒmen xià cì zài yìqǐ qù."],
+    ["恭喜 你完成了基礎對話", "Gōngxǐ, nǐ wánchéng le jīchǔ duìhuà."]
+  ]);
+
+  // 把字串「正規化」用來比對動態句
+  function normKey(s){
+    return (s || "").replace(/\s+/g, "");
+  }
+
+  function getPinyin(text){
+    // 1) 精確對照（原樣）
+    if (PINYIN.has(text)) return PINYIN.get(text);
+
+    // 2) 嘗試用「去空白」再對照一次（避免你有時候多/少空格）
+    const k = normKey(text);
+    for (const [hz, py] of PINYIN.entries()){
+      if (normKey(hz) === k) return py;
+    }
+
+    // 3) 動態句：<名字>你好 很高興認識你 我是林美美
+    // 你實際輸出是 `${userName}你好 很高興認識你 我是林美美`
+    // 去空白後會長這樣： `${userName}你好很高興認識你我是林美美`
+    const m1 = k.match(/^(.{1,20})你好很高興認識你我是林美美$/);
+    if (m1){
+      const name = m1[1];
+      // 名字不做拼音轉換（多語系/外文名很難自動轉），保留原字
+      return `${name} nǐ hǎo, hěn gāoxìng rènshí nǐ. Wǒ shì Lín Měiměi.`;
+    }
+
+    // 4) 動態句：好吧 下次我們可以一起<興趣>
+    const m2 = k.match(/^好吧下次我們可以一起(.{1,20})$/);
+    if (m2){
+      const hobby = m2[1];
+      return `Hǎo ba, xià cì wǒmen kěyǐ yìqǐ ${hobby}.`;
+    }
+
+    // 5) 兜底
+    return "（pinyin pending）";
+  }
+
+  function addMessage(who, hanzi, pinyin, opts = {}) {
+    const msg = document.createElement("div");
+    msg.className = `msg ${who}`;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = (who === "mei") ? "XiaoMei" : "You";
+
+    const hz = document.createElement("div");
+    hz.className = "hanzi";
+    hz.textContent = hanzi;
+
+    const py = document.createElement("div");
+    py.className = "pinyin";
+    py.textContent = pinyin;
+
+    bubble.appendChild(label);
+
+    if (who === "mei" && opts.playText) {
+      const play = document.createElement("button");
+      play.className = "playBtn";
+      play.type = "button";
+      play.textContent = "▶ Play";
+      play.addEventListener("click", () => replayXiaoMei(opts.playText));
+      bubble.appendChild(play);
+    }
+
+    bubble.appendChild(hz);
+    bubble.appendChild(py);
+    msg.appendChild(bubble);
+
+    chatEl.appendChild(msg);
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    return { hzEl: hz, pyEl: py };
+  }
+
+  async function typewriter(el, fullText){
+    el.textContent = "";
+    const speed = parseInt(typeSpeedSel.value, 10);
+    for (let i=0;i<fullText.length;i++){
+      el.textContent += fullText[i];
+      chatEl.scrollTop = chatEl.scrollHeight;
+      await new Promise(r => setTimeout(r, speed));
+    }
+  }
+
+  /* =========================
+     TTS
+     ========================= */
+  let voices = [];
+  function loadVoices(){
+    voices = window.speechSynthesis?.getVoices?.() || [];
+    const list = voices.length ? voices : [];
+    const zh = list.filter(v => /zh|cmn|yue/i.test(v.lang) || /Chinese|中文/i.test(v.name));
+    const use = zh.length ? zh : list;
+    voiceSelect.innerHTML = "";
+    use.forEach(v=>{
+      const opt = document.createElement("option");
+      opt.value = v.name;
+      opt.textContent = `${v.name} (${v.lang})`;
+      voiceSelect.appendChild(opt);
+    });
+    const prefer = use.find(v=>/zh-TW/i.test(v.lang)) || use.find(v=>/zh-CN/i.test(v.lang)) || use[0];
+    if (prefer) voiceSelect.value = prefer.name;
+  }
+  function pickVoice(){
+    const name = voiceSelect.value;
+    return voices.find(v=>v.name===name) || null;
+  }
+  function stopAllVoice(){
+    try{ window.speechSynthesis.cancel(); }catch{}
+  }
+
+  /* =========================
+     STT
+     ========================= */
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const sttSupported = !!SpeechRecognition;
+  let recognition = null;
+  let listening = false;
+  let speaking = false;
+  let sttTimeout = null;
+
+  function setupSTT(){
+    if (!sttSupported) return;
+    recognition = new SpeechRecognition();
+    recognition.lang = "zh-TW";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+
+    recognition.onresult = async (e) => {
+      hardStopListening(true);
+      const text = e.results?.[0]?.[0]?.transcript?.trim() || "";
+      if (!text) return;
+      addMessage("me", text, "（pinyin omitted）");
+      await handleUser(text);
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      if (!speaking){
+        startBtn.disabled = false;
+        setMode("Your turn (click Start Speaking)");
+      }
+    };
+
+    recognition.onerror = () => {
+      listening = false;
+      if (!speaking){
+        startBtn.disabled = false;
+        setMode("Your turn (click Start Speaking)");
+      }
+    };
+  }
+
+  function hardStopListening(fromResult=false){
+    if (sttTimeout){ clearTimeout(sttTimeout); sttTimeout=null; }
+    if (!recognition) return;
+    try{
+      if (fromResult) recognition.stop();
+      else recognition.abort();
+    }catch{}
+    listening = false;
+  }
+
+  function startListeningOnce(){
+    if (!recognition) return;
+    if (speaking || listening) return;
+    try{
+      listening = true;
+      startBtn.disabled = true;
+      setMode("Listening… (one shot)");
+      recognition.start();
+      sttTimeout = setTimeout(() => {
+        hardStopListening(false);
+        startBtn.disabled = false;
+        setMode("Your turn (click Start Speaking)");
+      }, 7000);
+    } catch {
+      listening = false;
+      startBtn.disabled = false;
+      setMode("Your turn (click Start Speaking)");
+    }
+  }
+
+  async function replayXiaoMei(text){
+    if (!("speechSynthesis" in window)) return;
+    hardStopListening(false);
+    stopAllVoice();
+    await new Promise((resolve) => {
+      const utt = new SpeechSynthesisUtterance(text);
+      const v = pickVoice();
+      if (v) utt.voice = v;
+      utt.lang = v?.lang || "zh-TW";
+      utt.rate = 0.95;
+      utt.pitch = 1.05;
+      utt.onend = resolve;
+      utt.onerror = resolve;
+      window.speechSynthesis.speak(utt);
+    });
+  }
+
+  async function meiSay(text){
+    hardStopListening(false);
+    stopAllVoice();
+
+    const pinyin = getPinyin(text);
+    const { hzEl, pyEl } = addMessage("mei", "", pinyin, { playText: text });
+
+    speaking = true;
+    startBtn.disabled = true;
+    setMode("XiaoMei speaking…");
+
+    const delay = parseInt(textDelaySel.value, 10);
+
+    if (!("speechSynthesis" in window)){
+      await typewriter(hzEl, text);
+      // 拼音已經先顯示了
+      speaking = false;
+      startBtn.disabled = false;
+      setMode("Your turn (click Start Speaking)");
+      return;
+    }
+
+    await new Promise((resolve) => {
+      const utt = new SpeechSynthesisUtterance(text);
+      const v = pickVoice();
+      if (v) utt.voice = v;
+      utt.lang = v?.lang || "zh-TW";
+      utt.rate = 0.95;
+      utt.pitch = 1.05;
+
+      let typingStarted = false;
+      utt.onstart = () => {
+        setTimeout(() => {
+          if (!typingStarted){
+            typingStarted = true;
+            typewriter(hzEl, text);
+          }
+        }, delay);
+      };
+      setTimeout(() => {
+        if (!typingStarted){
+          typingStarted = true;
+          typewriter(hzEl, text);
+        }
+      }, 900);
+
+      utt.onend = resolve;
+      utt.onerror = resolve;
+      window.speechSynthesis.speak(utt);
+    });
+
+    speaking = false;
+    startBtn.disabled = false;
+    setMode("Your turn (click Start Speaking)");
+  }
+
+  /* =========================
+     Parsing（重寫：語意判定）
+     ========================= */
+  function norm(s){
+    return (s || "")
+      .toLowerCase()
+      .replace(/\s+/g,"")
+      .replace(/[，。！？,.!?]/g,"");
+  }
+
+  function containsAny(text, words){
+    return words.some(w => text.includes(w));
+  }
+
+  function isNo(t){
+    const s = norm(t);
+    return containsAny(s,[
+      "不是","不會","不要","不想","不行","不去",
+      "沒有","沒","不喜歡","討厭","不太",
+      "no","nope","nah"
+    ]);
+  }
+
+  function isYes(t){
+    const s = norm(t);
+    if (isNo(s)) return false;
+    return containsAny(s,[
+      "是","會","有","好","可以","想","要","願意",
+      "嗯","恩","對",
+      "喜歡","愛","在學","正在學","有在學",
+      "yes","yeah","yep","sure","ok","okay"
+    ]);
+  }
+
+  function isLike(t){
+    const s = norm(t);
+    if (isNo(s)) return false;
+    return containsAny(s,["喜歡","很喜歡","非常喜歡","超喜歡","愛"]) || isYes(s);
+  }
+
+  function isDislike(t){
+    const s = norm(t);
+    return containsAny(s,["不喜歡","討厭"]) || isNo(s);
+  }
+
+  function extractName(raw){
+    const t = (raw || "").trim();
+    let m = t.match(/我叫\s*([^\s，。！？,.!?]{1,20})/);
+    if (m) return m[1];
+    m = t.match(/我是\s*([^\s，。！？,.!?]{1,20})/);
+    if (m) return m[1];
+    m = t.match(/我的名字是\s*([^\s，。！？,.!?]{1,20})/);
+    if (m) return m[1];
+    m = t.match(/我的名子是\s*([^\s，。！？,.!?]{1,20})/);
+    if (m) return m[1];
+    m = t.match(/名字是\s*([^\s，。！？,.!?]{1,20})/);
+    if (m) return m[1];
+
+    m = t.match(/(?:my\s*name\s*is)\s+([a-zA-Z\-]{1,30})/i);
+    if (m) return m[1];
+    m = t.match(/(?:i\s*am|i'm)\s+([a-zA-Z\-]{1,30})/i);
+    if (m) return m[1];
+    return "";
+  }
+
+  function extractDigits(text){
+    const m = (text || "").match(/\d{1,3}/);
+    return m ? parseInt(m[0], 10) : null;
+  }
+
+  function chineseToNumber(s){
+    s = (s || "").replace(/歲|岁/g,"");
+    const map = {零:0,一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+    if (s.length === 1 && map[s] != null) return map[s];
+    if (s === "十") return 10;
+    if (s.includes("十")){
+      const parts = s.split("十");
+      const left = parts[0] ? (map[parts[0]] ?? 0) : 1;
+      const right = parts[1] ? (map[parts[1]] ?? 0) : 0;
+      return left * 10 + right;
+    }
+    return null;
+  }
+
+  function extractCountOrAge(text){
+    const d = extractDigits(text);
+    if (d != null) return d;
+    const s = (text || "").replace(/\s/g,"");
+    const m = s.match(/[零一二兩三四五六七八九十]{1,4}/);
+    if (m) {
+      const n = chineseToNumber(m[0]);
+      if (n != null) return n;
+    }
+    return null;
+  }
+
+  function extractHobby(text){
+    const t = (text || "").trim();
+    let m = t.match(/喜歡(.{1,16})/);
+    if (m) return m[1].replace(/[，。！？,.!?]/g,"").trim();
+    m = t.match(/(?:我會|我常|我想|我愛|我在)(.{1,16})/);
+    if (m) return m[1].replace(/[，。！？,.!?]/g,"").trim();
+    return t.replace(/[，。！？,.!?]/g,"").slice(0, 10).trim() || "玩";
+  }
+
+  function acceptAnyFamilyAnswer(text){
+    return norm(text).length >= 1;
+  }
+
+  /* =========================
+     Dialogue state
+     ========================= */
+  let state = "askName";
+  let retry = 0;
+  let lastQuestion = "你好 你叫什麼名字？";
+  let userName = "";
+  let userHobby = "玩";
+
+  function resetAll(){
+    state = "askName";
+    retry = 0;
+    lastQuestion = "你好 你叫什麼名字？";
+    userName = "";
+    userHobby = "玩";
+    setStateLabel(state);
+    modalMask.style.display = "none";
+  }
+
+  async function ask(q){
+    lastQuestion = q;
+    setStateLabel(state);
+    await meiSay(q);
+  }
+
+  async function dontUnderstand(){
+    retry++;
+    if (retry >= 3){
+      retry = 0;
+      await meiSay(lastQuestion);
+      return;
+    }
+    await meiSay("對不起 我聽不懂");
+    await meiSay(lastQuestion);
+  }
+
+  async function finishCongrats(){
+    await meiSay("恭喜 你完成了基礎對話");
+    modalMask.style.display = "flex";
+    setMode("Finished");
+    startBtn.disabled = true;
+  }
+
+  async function handleUser(text){
+    setStateLabel(state);
+
+    switch(state){
+
+      case "askName": {
+        const name = extractName(text);
+        if (!name){ await dontUnderstand(); return; }
+        retry = 0;
+        userName = name;
+        await meiSay(`${userName}你好 很高興認識你 我是林美美`);
+        state = "isStudent";
+        retry = 0;
+        await ask("你是學生嗎？");
+        return;
+      }
+
+      case "isStudent": {
+        if (isYes(text)){
+          retry = 0;
+          await meiSay("太好了 我也是學生");
+        } else if (isNo(text)){
+          retry = 0;
+          await meiSay("好吧 我是學生");
+        } else { await dontUnderstand(); return; }
+        state = "learnChinese";
+        retry = 0;
+        await ask("你在學中文嗎？");
+        return;
+      }
+
+      case "learnChinese": {
+        if (isYes(text)){
+          retry = 0;
+          await meiSay("我也在學中文");
+          state = "likeChinese";
+          retry = 0;
+          await ask("你喜不喜歡學中文？");
+          return;
+        }
+        if (isNo(text)){
+          state = "inviteStudy";
+          retry = 0;
+          await ask("要不要一起學中文？");
+          return;
+        }
+        await dontUnderstand();
+        return;
+      }
+
+      case "likeChinese": {
+        if (isLike(text)){
+          retry = 0;
+          await meiSay("我也很喜歡學中文");
+          state = "familyCount";
+          retry = 0;
+          await ask("你的家有幾個人？");
+          return;
+        }
+        if (isDislike(text)){
+          retry = 0;
+          await meiSay("好吧");
+          state = "familyCount";
+          retry = 0;
+          await ask("你的家有幾個人？");
+          return;
+        }
+        state = "inviteStudy";
+        retry = 0;
+        await ask("要不要一起學中文？");
+        return;
+      }
+
+      case "inviteStudy": {
+        if (isYes(text)){
+          retry = 0;
+          await meiSay("太棒了");
+        } else if (isNo(text)){
+          retry = 0;
+          await meiSay("好吧");
+        } else { await dontUnderstand(); return; }
+        state = "familyCount";
+        retry = 0;
+        await ask("你的家有幾個人？");
+        return;
+      }
+
+      case "familyCount": {
+        const n = extractCountOrAge(text);
+        if (n == null){ await dontUnderstand(); return; }
+        retry = 0;
+        state = "familyWho";
+        retry = 0;
+        await ask("你的家有誰？");
+        return;
+      }
+
+      case "familyWho": {
+        if (!acceptAnyFamilyAnswer(text)){ await dontUnderstand(); return; }
+        retry = 0;
+        await meiSay("我的家有4個人 我 我的媽媽 我的爸爸 還有我的弟弟");
+        state = "hasYoungerBrother";
+        retry = 0;
+        await ask("你有沒有弟弟？");
+        return;
+      }
+
+      case "hasYoungerBrother": {
+        if (!isYes(text) && !isNo(text)){ await dontUnderstand(); return; }
+        retry = 0;
+        state = "hasYoungerSister";
+        await ask("你有沒有妹妹？");
+        return;
+      }
+
+      case "hasYoungerSister": {
+        if (!isYes(text) && !isNo(text)){ await dontUnderstand(); return; }
+        retry = 0;
+        state = "hasOlderSister";
+        await ask("你有沒有姐姐？");
+        return;
+      }
+
+      case "hasOlderSister": {
+        if (!isYes(text) && !isNo(text)){ await dontUnderstand(); return; }
+        retry = 0;
+        state = "hasOlderBrother";
+        await ask("你有沒有哥哥？");
+        return;
+      }
+
+      case "hasOlderBrother": {
+        if (!isYes(text) && !isNo(text)){ await dontUnderstand(); return; }
+        retry = 0;
+        state = "askAge";
+        await ask("我十八歲 你幾歲？");
+        return;
+      }
+
+      case "askAge": {
+        const age = extractCountOrAge(text);
+        if (age == null){ await dontUnderstand(); return; }
+        retry = 0;
+        await meiSay("很好的年紀");
+        state = "askHobby";
+        await ask("你喜歡做什麼？");
+        return;
+      }
+
+      case "askHobby": {
+        const s = norm(text);
+        if (s.length < 1){ await dontUnderstand(); return; }
+        retry = 0;
+        userHobby = extractHobby(text) || "玩";
+        await meiSay("我也喜歡");
+        await meiSay("但是我也喜歡跳舞 看電視 聽音樂 唱歌");
+        state = "likeSinging";
+        await ask("你喜歡唱歌嗎？");
+        return;
+      }
+
+      case "likeSinging": {
+        if (isYes(text) || isLike(text)){
+          retry = 0;
+          state = "inviteKTV";
+          await ask("要不要一起去唱歌？");
+          return;
+        }
+        if (isNo(text) || isDislike(text)){
+          retry = 0;
+          await meiSay(`好吧 下次我們可以一起${userHobby}`);
+          await meiSay("很高興認識你 再見");
+          state = "done";
+          await finishCongrats();
+          return;
+        }
+        await dontUnderstand();
+        return;
+      }
+
+      case "inviteKTV": {
+        if (isYes(text) || isLike(text)){
+          retry = 0;
+          await meiSay("好 我們走吧");
+          await meiSay("很高興認識你 再見");
+          state = "done";
+          await finishCongrats();
+          return;
+        }
+        if (isNo(text) || isDislike(text)){
+          retry = 0;
+          await meiSay("好吧 我們下次再一起去");
+          await meiSay("很高興認識你 再見");
+          state = "done";
+          await finishCongrats();
+          return;
+        }
+        await dontUnderstand();
+        return;
+      }
+
+      default:
+        return;
+    }
+  }
+
+  /* =========================
+     Buttons
+     ========================= */
+  startBtn.addEventListener("click", () => startListeningOnce());
+
+  restartBtn.addEventListener("click", async () => {
+    hardStopListening(false);
+    stopAllVoice();
+    chatEl.innerHTML = "";
+    resetAll();
+    startBtn.disabled = false;
+    setMode("XiaoMei starts");
+    await ask("你好 你叫什麼名字？");
+  });
+
+  againBtn.addEventListener("click", async () => {
+    hardStopListening(false);
+    stopAllVoice();
+    chatEl.innerHTML = "";
+    resetAll();
+    startBtn.disabled = false;
+    setMode("XiaoMei starts");
+    await ask("你好 你叫什麼名字？");
+  });
+
+  stopVoiceBtn.addEventListener("click", () => stopAllVoice());
+
+  sendTextBtn.addEventListener("click", async () => {
+    const text = textInput.value.trim();
+    if (!text) return;
+    addMessage("me", text, "（pinyin omitted）");
+    textInput.value = "";
+    await handleUser(text);
+  });
+
+  textInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") sendTextBtn.click();
+  });
+
+  /* =========================
+     Init
+     ========================= */
+  setupSTT();
+  const ttsOk = ("speechSynthesis" in window);
+  if (ttsOk){
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+  if (sttSupported){
+    startBtn.disabled = false;
+    supportBadge.textContent = `STT: OK / TTS: ${ttsOk ? "OK" : "Not supported"}`;
+  } else {
+    startBtn.disabled = true;
+    supportBadge.textContent = `STT: Not supported (use manual input) / TTS: ${ttsOk ? "OK" : "Not supported"}`;
+  }
+
+  setMode("XiaoMei starts");
+  resetAll();
+  ask("你好 你叫什麼名字？");
+})();
+</script>
+</body>
+</html>
